@@ -37,16 +37,17 @@ def evaluate(frame, code, name, market):
     prior20low = l.shift(1).rolling(20).min()
 
     # Weekly KD uses completed weekly OHLC bars only.
-    weekly = pd.DataFrame({"Close": c, "High": h, "Low": l}).resample("W-FRI").agg(
-        {"Close": "last", "High": "max", "Low": "min"}).dropna()
-    wk, wd = kd(weekly["Close"], weekly["High"], weekly["Low"])
-    weekly_k = wk.iloc[-1]
     if len(f) < 2:
         return None
 
     def stage1_at(i):
         if i < 22:
             return 0, []
+        hist = f.iloc[:i+1]
+        weekly = pd.DataFrame({"Close": hist["Close"], "High": hist["High"], "Low": hist["Low"]}).resample("W-FRI").agg(
+            {"Close": "last", "High": "max", "Low": "min"}).dropna()
+        wk, wd = kd(weekly["Close"], weekly["High"], weekly["Low"])
+        weekly_k = wk.iloc[-1]
         values = [weekly_k, dk.iloc[i], dk.iloc[i] - dk.iloc[i-1],
                   rs.iloc[i] - rs.iloc[i-1], v5.iloc[i], prior20v.iloc[i],
                   c.iloc[i], avg20v.iloc[i]]
