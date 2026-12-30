@@ -133,9 +133,23 @@ def evaluate(frame, code, name, market, target_date=None):
 
 def get_universe():
     url = "https://api.finmindtrade.com/api/v4/data"
-    response = requests.get(url, params={"dataset": "TaiwanStockInfo"}, timeout=45)
-    response.raise_for_status()
-    payload = response.json()
+    last_error = None
+    payload = None
+    for attempt in range(4):
+        try:
+            response = requests.get(url, params={"dataset": "TaiwanStockInfo"}, timeout=(15, 120))
+            response.raise_for_status()
+            payload = response.json()
+            if payload.get("status") == 200 and payload.get("data"):
+                break
+            last_error = RuntimeError("FinMind 回傳空資料或狀態異常")
+        except Exception as exc:
+            last_error = exc
+        print("FinMind universe retry", attempt + 1, str(last_error)[:160])
+        if attempt < 3:
+            time.sleep(10 * (attempt + 1))
+    if not payload or payload.get("status") != 200 or not payload.get("data"):
+        raise RuntimeError(f"FinMind 台股清單取得失敗：{last_error}")
     if payload.get("status") != 200 or not payload.get("data"):
         raise RuntimeError("FinMind 台股清單取得失敗")
     universe = {}
