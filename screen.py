@@ -264,7 +264,7 @@ def main():
             }
         }
         with open(archive_path, "w", encoding="utf-8") as hf:
-            json.dump(hist, hf, ensure_ascii=False, separators=(",", ":"))
+            json.dump(hist, hf, ensure_ascii=False, separators=(",", ":"), default=lambda x: x.item() if hasattr(x, "item") else str(x))
         print("archived", data_date, "records", len(records))
 
     index_path = "data/history/index.json"
@@ -277,7 +277,7 @@ def main():
             old_dates = []
     dates = sorted(set(old_dates + target_dates))
     with open(index_path, "w", encoding="utf-8") as ix:
-        json.dump({"dates": dates}, ix, ensure_ascii=False)
+        json.dump({"dates": dates}, ix, ensure_ascii=False, default=lambda x: x.item() if hasattr(x, "item") else str(x))
 
     data_date = target_dates[-1]
     with open(f"data/history/{data_date}.json", encoding="utf-8") as hf:
@@ -304,7 +304,7 @@ def main():
         "notes": "每日保存最近30個交易日的全體有效個股指標，可依自訂門檻回推。第一階段8項至少5項；第二階段只確認前一交易日第一階段通過者，4項至少3項。"
     }
     with open(OUT, "w", encoding="utf-8") as outf:
-        json.dump(out, outf, ensure_ascii=False, indent=2)
+        json.dump(out, outf, ensure_ascii=False, indent=2, default=lambda x: x.item() if hasattr(x, "item") else str(x))
     print("completed", "universe", len(universe), "valid_frames", downloaded,
           "coverage", coverage, "history_days", len(target_dates),
           "latest_records", len(latest_records), "stage1", len(stage1_list), "stage2", len(stage2_list))
