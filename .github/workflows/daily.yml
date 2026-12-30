@@ -6,7 +6,7 @@ on:
     paths-ignore:
       - 'data/screen.json'
   schedule:
-    - cron: '20 7 * * 1-5'
+    - cron: '0 10 * * 1-5'
 permissions:
   contents: write
   pages: write
