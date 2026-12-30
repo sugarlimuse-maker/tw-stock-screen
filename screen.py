@@ -42,17 +42,22 @@ def evaluate(frame, code, name, market):
 
     def stage1_at(i):
         if i < 22:
-            return 0, []
+            return 0, [], float("nan")
         hist = f.iloc[:i+1]
         weekly = pd.DataFrame({"Close": hist["Close"], "High": hist["High"], "Low": hist["Low"]}).resample("W-FRI").agg(
             {"Close": "last", "High": "max", "Low": "min"}).dropna()
+        # Ignore an unfinished current week; use completed weekly candles only.
+        if len(hist) and hist.index[-1].weekday() < 4 and len(weekly):
+            weekly = weekly.iloc[:-1]
+        if len(weekly) < 10:
+            return 0, [], float("nan")
         wk, wd = kd(weekly["Close"], weekly["High"], weekly["Low"])
-        weekly_k = wk.iloc[-1]
+        weekly_k = float(wk.iloc[-1])
         values = [weekly_k, dk.iloc[i], dk.iloc[i] - dk.iloc[i-1],
                   rs.iloc[i] - rs.iloc[i-1], v5.iloc[i], prior20v.iloc[i],
                   c.iloc[i], avg20v.iloc[i]]
         if any(pd.isna(x) for x in values):
-            return 0, []
+            return 0, [], weekly_k
         checks = [
             weekly_k < 45,
             dk.iloc[i] < 40,
@@ -63,12 +68,12 @@ def evaluate(frame, code, name, market):
             c.iloc[i] > 15,
             avg20v.iloc[i] > 1500000
         ]
-        return sum(bool(x) for x in checks), checks
+        return sum(bool(x) for x in checks), checks, weekly_k
 
     # Current session enters the Stage-1 watchlist for next trading session.
-    s1_count, s1_checks = stage1_at(len(f)-1)
-    # Yesterday's Stage-1 pass is evaluated against today's four Stage-2 conditions.
-    prev_s1_count, prev_s1_checks = stage1_at(len(f)-2)
+    s1_count, s1_checks, weekly_k = stage1_at(len(f)-1)
+    # Previous trading session's Stage-1 result is evaluated against today's Stage-2 conditions.
+    prev_s1_count, prev_s1_checks, prev_weekly_k = stage1_at(len(f)-2)
     i = len(f)-1
     day_range = float(h.iloc[i] - l.iloc[i])
     close_position = (float(c.iloc[i] - l.iloc[i]) / day_range) if day_range > 0 else 0
@@ -80,12 +85,10 @@ def evaluate(frame, code, name, market):
     ]
     stage2 = prev_s1_count >= 5 and sum(bool(x) for x in s2_checks) >= 3
     stage1_today = s1_count >= 5
-    if not stage1_today and not stage2:
-        return None
-
-    stage1_score = round(s1_count / 8 * 70)
-    stage2_score = 30 if stage2 else 0
-    score = stage1_score + stage2_score
+    # Keep every valid stock's metrics in the archive, including non-passers.
+    # No score is displayed until a scoring formula is explicitly approved.
+    stage1_score = None
+    score = None
     close = float(c.iloc[i])
     change = float((c.iloc[i] / c.iloc[i-1] - 1) * 100)
     reasons = []
@@ -97,21 +100,28 @@ def evaluate(frame, code, name, market):
     s2_names = ["收盤站上MA5", "日KD上升且K>D", "成交量大於5日均量1.2倍", "收盤位於當日振幅上方25%"]
     s2_reasons = [s2_names[n] for n, ok in enumerate(s2_checks) if ok]
     if stage2:
-        reasons.extend(["隔日第二階段4/4全數通過"] + s2_reasons)
+        reasons.extend([f"隔日第二階段通過{sum(bool(x) for x in s2_checks)}/4"] + s2_reasons)
     return {
-        "code": code, "name": name, "market": market, "close": round(close, 2),
+        "code": code, "name": name, "market": market, "date": str(f.index[i].date()), "close": round(close, 2),
         "change_pct": round(change, 2), "stage1_count": int(s1_count),
         "stage1_checks": s1_checks, "stage1_reasons": reasons[:8],
+        "previous_stage1_count": int(prev_s1_count), "previous_stage1_checks": prev_s1_checks,
         "stage2_count": sum(bool(x) for x in s2_checks),
         "stage2_checks": s2_checks, "stage2_reasons": s2_reasons,
-        "stage": 2 if stage2 else 1, "score": score,
+        "stage": 2 if stage2 else (1 if stage1_today else 0), "score": score,
         "stage1_score": stage1_score, "stage1_today": bool(stage1_today),
         "stage2_confirmed": bool(stage2),
-        "weekly_k": round(float(weekly_k), 2),
+        "weekly_k": round(float(weekly_k), 2) if pd.notna(weekly_k) else None,
+        "previous_weekly_k": round(float(prev_weekly_k), 2) if pd.notna(prev_weekly_k) else None,
         "k": round(float(dk.iloc[i]), 2), "d": round(float(dd.iloc[i]), 2),
         "rsi6": round(float(rs.iloc[i]), 2),
         "volume": int(v.iloc[i]), "volume5": int(v5.iloc[i]),
+        "volume5_vs_prev20_pct": round(float(v5.iloc[i] / prior20v.iloc[i] * 100), 2) if pd.notna(prior20v.iloc[i]) and prior20v.iloc[i] else None,
+        "avg20_volume": int(avg20v.iloc[i]),
         "close_position_pct": round(close_position * 100, 1),
+        "ma5": round(float(ma5.iloc[i]), 2) if pd.notna(ma5.iloc[i]) else None,
+        "daily_k_rising": bool(dk.iloc[i] > dk.iloc[i-1]),
+        "rsi6_change": round(float(rs.iloc[i] - rs.iloc[i-1]), 2) if pd.notna(rs.iloc[i]) and pd.notna(rs.iloc[i-1]) else None,
         "stage1_date": str(f.index[i-1 if stage2 else i].date()),
         "stage2_date": str(f.index[i].date()) if stage2 else None,
         "risks": risks if not stage2 else []
@@ -163,7 +173,7 @@ def main():
     now = datetime.now(TZ)
     universe = get_universe()
     items = list(universe.items())
-    stage1_list, stage2_list = [], []
+    stage1_list, stage2_list, all_records = [], [], []
     downloaded, failed = 0, 0
     for start in range(0, len(items), 60):
         batch = items[start:start+60]
@@ -174,13 +184,16 @@ def main():
                 if frame is None or frame.empty:
                     failed += 1
                     continue
-                downloaded += 1
                 item = evaluate(frame, code, meta["name"], meta["market"])
                 if item:
+                    downloaded += 1
+                    all_records.append(item)
                     if item["stage1_today"]:
                         stage1_list.append(item)
                     if item["stage2_confirmed"]:
                         stage2_list.append(item)
+                else:
+                    failed += 1
             except Exception as exc:
                 print("calculation failed", code, str(exc)[:160])
                 failed += 1
@@ -195,19 +208,50 @@ def main():
                "行情涵蓋率低於50%，本次結果不可用")
     if status == "error":
         stage1_list, stage2_list = [], []
-    stage1_list.sort(key=lambda x: (x["stage1_count"], x["score"]), reverse=True)
-    stage2_list.sort(key=lambda x: x["score"], reverse=True)
+    stage1_list.sort(key=lambda x: x["stage1_count"], reverse=True)
+    stage2_list.sort(key=lambda x: x["stage2_count"], reverse=True)
+    all_records.sort(key=lambda x: x["code"])
+    data_date = max((x["date"] for x in all_records), default=now.strftime("%Y-%m-%d"))
     out = {
-        "data_date": now.strftime("%Y-%m-%d"),
+        "data_date": data_date,
         "updated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
         "status": status, "message": message,
         "universe_count": len(universe), "stocks_scanned": downloaded,
         "failed": failed, "coverage_pct": coverage,
         "stage1_count": len(stage1_list), "stage2_count": len(stage2_list),
         "stage1_results": stage1_list, "stage2_results": stage2_list,
+        "records_count": len(all_records),
         "notes": "第一階段：8項條件至少通過5項，建立隔日觀察名單。第二階段：只針對前一交易日第一階段通過者，隔日4項條件至少通過3項。第一階段條件：週KD9K<45、日KD9K<40且上升、RSI(6)高於前日、近5日均量低於前20日均量80%、近3日未創20日新低、股價>15元、20日均量>1500張。第二階段：收盤>MA5、日KD上升且K>D、成交量>5日均量1.2倍、收盤位於當日振幅上方25%。"
     }
     os.makedirs("data", exist_ok=True)
+    os.makedirs("data/history", exist_ok=True)
+    history_path = f"data/history/{data_date}.json"
+    history = {
+        "data_date": data_date, "updated_at": out["updated_at"],
+        "status": status, "message": message,
+        "universe_count": len(universe), "stocks_scanned": downloaded,
+        "failed": failed, "coverage_pct": coverage,
+        "records": all_records,
+        "default_parameters": {
+            "weekly_k_max": 45, "daily_k_max": 40, "volume_ratio_max": 0.8,
+            "price_min": 15, "avg20_volume_min": 1500000,
+            "stage1_min_pass": 5, "stage2_volume_multiple": 1.2,
+            "stage2_close_position_min": 0.75, "stage2_min_pass": 3
+        }
+    }
+    with open(history_path, "w", encoding="utf-8") as hf:
+        json.dump(history, hf, ensure_ascii=False, separators=(",", ":"))
+    index_path = "data/history/index.json"
+    dates = []
+    if os.path.exists(index_path):
+        try:
+            with open(index_path, encoding="utf-8") as ix:
+                dates = json.load(ix).get("dates", [])
+        except Exception:
+            dates = []
+    dates = sorted(set(dates + [data_date]))
+    with open(index_path, "w", encoding="utf-8") as ix:
+        json.dump({"dates": dates}, ix, ensure_ascii=False)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     print("completed", "universe", len(universe), "scanned", downloaded,
