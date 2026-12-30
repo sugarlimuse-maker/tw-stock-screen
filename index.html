@@ -21,7 +21,7 @@ header{padding:24px 18px 12px}h1{font-size:25px;margin:0 0 16px;font-weight:700}
 <script>
 const fmt=x=>Number.isFinite(+x)?(+x).toFixed(2):"—";
 function rows(items,stage2){if(!items||!items.length)return '<tr><td colspan="'+(stage2?7:6)+'" class="empty">今日沒有符合條件的股票</td></tr>';
-return items.map(x=>'<tr><td>'+x.code+'</td><td>'+x.name+'</td><td>'+x.market+'</td><td>'+fmt(x.close)+'</td><td>'+x.stage1_count+'/8</td>'+(stage2?'<td>'+x.stage2_count+'/4</td>':'')+'<td class="score">'+x.score+'</td></tr>').join('')}
+return items.map(x=>'<tr><td>'+x.code+'</td><td>'+x.name+'</td><td>'+x.market+'</td><td>'+fmt(x.close)+'</td><td>'+x.stage1_count+'/8</td>'+(stage2?'<td>'+x.stage2_count+'/4</td>':'')+'<td class="score">'+(stage2?x.score:x.stage1_score)+'</td></tr>').join('')}
 async function load(){try{const r=await fetch('./data/screen.json?ts='+Date.now());if(!r.ok)throw Error('找不到篩選資料');const d=await r.json();const a=d.stage1_results||[],b=d.stage2_results||[];document.getElementById('date').textContent='資料日期：'+(d.data_date||'—')+'（收盤後）';document.getElementById('s2count').textContent=b.length;document.getElementById('s1count').textContent=a.length;document.getElementById('stage2').innerHTML=rows(b,true);document.getElementById('stage1').innerHTML=rows(a,false);document.getElementById('notice').textContent=(d.status==='ok'?'行情涵蓋率達標：':'資料警示：')+d.message+'｜涵蓋率 '+d.coverage_pct+'%';document.getElementById('meta').textContent='最後更新：'+d.updated_at+'｜股票池 '+d.universe_count+' 檔｜成功取得行情 '+d.stocks_scanned+' 檔｜每日交易日收盤後更新。'+d.notes}catch(e){document.getElementById('notice').textContent=e.message;}}
 load();
 </script></body></html>
