@@ -1,27 +1,51 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>台股兩階段選股結果</title>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>台股篩選與歷史回測</title>
 <style>
-:root{color-scheme:dark;--bg:#000;--panel:#111820;--line:#aab0b7;--muted:#aeb7c2;--blue:#8bd5ff;--green:#79e0ae}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f5f7;font:16px system-ui,-apple-system,"Noto Sans TC",sans-serif}
-header{padding:24px 18px 12px}h1{font-size:25px;margin:0 0 16px;font-weight:700}.date{font-size:21px;color:var(--blue);font-weight:700;margin:16px 0 26px}
-.summary{font-size:18px;line-height:1.8;margin:8px 0 20px}.summary strong{color:var(--green);font-size:22px}
-.wrap{padding:0 16px 28px;max-width:1000px;margin:auto}.section{margin:20px 0 30px}.section h2{font-size:19px;margin:0 0 12px}.section p{font-size:13px;color:var(--muted);line-height:1.6;margin:0 0 12px}
-.tablebox{overflow-x:auto;border:1px solid var(--line)}table{width:100%;border-collapse:collapse;min-width:580px}th,td{border:1px solid #858b92;padding:11px 9px;text-align:center;white-space:nowrap}th{background:#1a2229;font-size:15px}td{font-size:15px}.score{color:var(--green);font-weight:700}.empty{text-align:center;color:var(--muted);padding:22px}
-.foot{color:var(--muted);font-size:12px;line-height:1.8;margin-top:20px}.warning{color:#ffd78a;margin:12px 0;padding:10px;border:1px solid #6e5c36}
-@media(max-width:600px){header{padding:22px 16px 8px}h1{font-size:22px}.date{font-size:18px}.wrap{padding:0 12px 24px}th,td{padding:9px 7px;font-size:14px}}
+:root{color-scheme:dark;--bg:#080b0e;--panel:#141b22;--line:#59636d;--muted:#aeb7c2;--blue:#8bd5ff;--green:#79e0ae;--warn:#ffd78a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f5f7;font:15px system-ui,-apple-system,"Noto Sans TC",sans-serif}
+header,.wrap{max-width:1100px;margin:auto;padding:20px 16px}h1{font-size:24px;margin:0 0 8px}.muted,.hint{color:var(--muted);font-size:13px;line-height:1.6}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:15px;margin:14px 0}
+h2{font-size:18px;margin:0 0 12px}.controls{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:10px}.field label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.field input,.field select{width:100%;padding:9px;background:#080d12;color:#fff;border:1px solid var(--line);border-radius:6px;font-size:15px}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}button{background:#24516b;color:white;border:0;border-radius:6px;padding:10px 15px;font-size:14px}button.secondary{background:#39434d}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stat{background:#0c1218;padding:12px;border-radius:8px}.stat b{display:block;font-size:23px;color:var(--green);margin-top:3px}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:7px}table{width:100%;border-collapse:collapse;min-width:660px}th,td{padding:9px;border-bottom:1px solid #39434d;text-align:center;white-space:nowrap}th{background:#202a34;font-size:13px}td{font-size:14px}.empty{text-align:center;color:var(--muted);padding:20px}.warning{color:var(--warn)}
+@media(max-width:700px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,1fr)}header,.wrap{padding:16px 12px}h1{font-size:21px}}
 </style></head><body>
-<header class="wrap"><h1>台股兩階段選股結果</h1><div class="date" id="date">資料日期：讀取中</div><div class="summary">完全符合（第一階段至少5項＋隔日第二階段至少3項）：<strong id="s2count">—</strong> 檔<br>今日第一階段新進觀察名單：<strong id="s1count">—</strong> 檔</div><div id="notice" class="warning">正在讀取資料…</div></header>
+<header><h1>台股兩階段篩選／歷史回推</h1><div class="muted">每天保存全市場個股指標。選擇日期、調整條件，可重新計算歷史名單；設定只保存在目前瀏覽器。</div></header>
 <main class="wrap">
-<section class="section"><h2>隔日第二階段確認通過</h2><p>只檢查前一交易日已通過第一階段（8項至少5項）的股票；今日第二階段4項至少通過3項。</p>
-<div class="tablebox"><table><thead><tr><th>代號</th><th>名稱</th><th>市場</th><th>收盤</th><th>一階通過</th><th>二階通過</th><th>總分</th></tr></thead><tbody id="stage2"><tr><td colspan="7" class="empty">載入中…</td></tr></tbody></table></div></section>
-<section class="section"><h2>今日第一階段觀察名單</h2><p>今日符合8項條件中的至少5項；列入下一個交易日第二階段追蹤，尚未代表第二階段通過。</p>
-<div class="tablebox"><table><thead><tr><th>代號</th><th>名稱</th><th>市場</th><th>收盤</th><th>一階通過</th><th>總分</th></tr></thead><tbody id="stage1"><tr><td colspan="6" class="empty">載入中…</td></tr></tbody></table></div></section>
-<div class="foot" id="meta"></div><div class="foot">第一階段8項：週KD9K<45、日KD9K<40、日KD上升、RSI(6)高於前日、近5日均量低於前20日均量80%、近3日未創20日新低、股價>15元、20日均量>1500張（至少通過7項）。第二階段4項：收盤>MA5、日KD上升且K>D、成交量>5日均量1.2倍、收盤位於當日振幅上方25%（至少通過3項）。資料為技術篩選，不保證未來漲幅。</div>
+<section class="panel"><h2>歷史日期</h2><div class="controls"><div class="field"><label>選擇交易日</label><select id="dateSelect"><option>讀取日期中…</option></select></div></div><div class="hint" id="archiveHint">歷史檔案載入中…</div></section>
+<section class="panel"><h2>調整篩選條件</h2><div class="controls">
+<div class="field"><label>週 KD 9K 小於</label><input id="weekly_k_max" type="number" step="1" value="45"></div>
+<div class="field"><label>日 KD 9K 小於</label><input id="daily_k_max" type="number" step="1" value="40"></div>
+<div class="field"><label>近 5 日均量／前 20 日均量 小於</label><input id="volume_ratio_max" type="number" step=".05" value=".8"></div>
+<div class="field"><label>股價高於（元）</label><input id="price_min" type="number" step="1" value="15"></div>
+<div class="field"><label>20 日均量大於（張）</label><input id="avg20_volume_min" type="number" step="100" value="1500"></div>
+<div class="field"><label>第一階段至少通過幾項（8項）</label><input id="stage1_min_pass" type="number" min="1" max="8" step="1" value="5"></div>
+<div class="field"><label>第二階段當日量／5日均量大於</label><input id="stage2_volume_multiple" type="number" step=".05" value="1.2"></div>
+<div class="field"><label>收盤位置至少高於當日區間</label><input id="stage2_close_position_min" type="number" min="0" max="1" step=".05" value=".75"></div>
+<div class="field"><label>第二階段至少通過幾項（4項）</label><input id="stage2_min_pass" type="number" min="1" max="4" step="1" value="3"></div>
+</div><div class="actions"><button id="apply">套用條件並回推</button><button class="secondary" id="reset">恢復原始設定</button><span class="hint">KD上升、RSI上升、近3日未創20日新低等條件維持原定義。</span></div></section>
+<section class="panel"><h2>回推結果</h2><div class="stats">
+<div class="stat">行情涵蓋率<b id="coverage">—</b></div><div class="stat">有效股票資料<b id="scanned">—</b></div><div class="stat">第一階段通過<b id="s1count">—</b></div><div class="stat">第二階段確認<b id="s2count">—</b></div>
+</div><div class="hint" id="status" style="margin-top:10px"></div></section>
+<section class="panel"><h2>第二階段隔日確認</h2><div class="hint" id="s2hint">以所選日期前一交易日的第一階段名單，檢查所選日期的第二階段條件。</div><div class="tablebox"><table><thead><tr><th>代號</th><th>名稱</th><th>收盤</th><th>前日一階</th><th>今日二階</th><th>週KD</th><th>日KD</th></tr></thead><tbody id="stage2"><tr><td colspan="7" class="empty">載入中</td></tr></tbody></table></div></section>
+<section class="panel"><h2>所選日期第一階段名單</h2><div class="tablebox"><table><thead><tr><th>代號</th><th>名稱</th><th>收盤</th><th>通過項數</th><th>週KD</th><th>日KD</th><th>RSI(6)</th><th>5日／前20日均量</th></tr></thead><tbody id="stage1"><tr><td colspan="8" class="empty">載入中</td></tr></tbody></table></div></section>
 </main>
 <script>
-const fmt=x=>Number.isFinite(+x)?(+x).toFixed(2):"—";
-function rows(items,stage2){if(!items||!items.length)return '<tr><td colspan="'+(stage2?7:6)+'" class="empty">今日沒有符合條件的股票</td></tr>';
-return items.map(x=>'<tr><td>'+x.code+'</td><td>'+x.name+'</td><td>'+x.market+'</td><td>'+fmt(x.close)+'</td><td>'+x.stage1_count+'/8</td>'+(stage2?'<td>'+x.stage2_count+'/4</td>':'')+'<td class="score">'+(stage2?x.score:x.stage1_score)+'</td></tr>').join('')}
-async function load(){try{const r=await fetch('./data/screen.json?ts='+Date.now());if(!r.ok)throw Error('找不到篩選資料');const d=await r.json();const a=d.stage1_results||[],b=d.stage2_results||[];document.getElementById('date').textContent='資料日期：'+(d.data_date||'—')+'（收盤後）';document.getElementById('s2count').textContent=b.length;document.getElementById('s1count').textContent=a.length;document.getElementById('stage2').innerHTML=rows(b,true);document.getElementById('stage1').innerHTML=rows(a,false);document.getElementById('notice').textContent=(d.status==='ok'?'行情涵蓋率達標：':'資料警示：')+d.message+'｜涵蓋率 '+d.coverage_pct+'%';document.getElementById('meta').textContent='最後更新：'+d.updated_at+'｜股票池 '+d.universe_count+' 檔｜成功取得行情 '+d.stocks_scanned+' 檔｜每日交易日收盤後更新。'+d.notes}catch(e){document.getElementById('notice').textContent=e.message;}}
-load();
+const defaults={weekly_k_max:45,daily_k_max:40,volume_ratio_max:.8,price_min:15,avg20_volume_min:1500,stage1_min_pass:5,stage2_volume_multiple:1.2,stage2_close_position_min:.75,stage2_min_pass:3};
+const ids=Object.keys(defaults),$=id=>document.getElementById(id),fmt=x=>x==null||!Number.isFinite(+x)?"—":(+x).toFixed(2);
+let dates=[],cache={};
+function settings(){const p={};for(const id of ids)p[id]=Number($(id).value);return p}
+function loadSettings(){try{const p=JSON.parse(localStorage.getItem("twScreenParams")||"{}");for(const id of ids)if(Number.isFinite(Number(p[id]))) $(id).value=p[id]}catch{}}
+function saveSettings(p){localStorage.setItem("twScreenParams",JSON.stringify(p))}
+async function archive(date){if(cache[date])return cache[date];const r=await fetch('./data/history/'+date+'.json?ts='+Date.now());if(!r.ok)throw Error('歷史資料不存在：'+date);cache[date]=await r.json();return cache[date]}
+function s1checks(x,p){return [x.weekly_k!=null&&x.weekly_k<p.weekly_k_max,x.k<p.daily_k_max,!!x.daily_k_rising,x.rsi6_change!=null&&x.rsi6_change>0,x.volume5_vs_prev20_pct!=null&&x.volume5_vs_prev20_pct<p.volume_ratio_max*100,!!(x.stage1_checks&&x.stage1_checks[5]),x.close>p.price_min,x.avg20_volume!=null&&x.avg20_volume>p.avg20_volume_min*1000]}
+function s2checks(x,p){return [x.ma5!=null&&x.close>x.ma5,!!x.daily_k_rising&&x.k>x.d,x.volume5>0&&x.volume>x.volume5*p.stage2_volume_multiple,x.close_position_pct/100>=p.stage2_close_position_min]}
+function renderRows(items,stage){if(!items.length)return '<tr><td colspan="'+(stage?7:8)+'" class="empty">沒有符合條件的股票</td></tr>';return items.map(x=>stage?'<tr><td>'+x.code+'</td><td>'+x.name+'</td><td>'+fmt(x.close)+'</td><td>'+x.previous_stage1_count+'/8</td><td>'+x._s2+'/4</td><td>'+fmt(x.weekly_k)+'</td><td>'+fmt(x.k)+'</td></tr>':'<tr><td>'+x.code+'</td><td>'+x.name+'</td><td>'+fmt(x.close)+'</td><td>'+x._s1+'/8</td><td>'+fmt(x.weekly_k)+'</td><td>'+fmt(x.k)+'</td><td>'+fmt(x.rsi6)+'</td><td>'+fmt(x.volume5_vs_prev20_pct)+'%</td></tr>').join('')}
+async function run(){const date=$('dateSelect').value;if(!date)return;const p=settings();for(const id of ids){const v=p[id];if(!Number.isFinite(v))throw Error('參數必須是數字');}if(p.stage1_min_pass<1||p.stage1_min_pass>8||p.stage2_min_pass<1||p.stage2_min_pass>4)throw Error('通過項數超出範圍');saveSettings(p);$('status').textContent='正在讀取歷史行情並回推…';
+try{const d=await archive(date),idx=dates.indexOf(date),prev=idx>0?await archive(dates[idx-1]):null;const records=d.records||[],s1=records.map(x=>({...x,_checks:s1checks(x,p)})).map(x=>({...x,_s1:x._checks.filter(Boolean).length})).filter(x=>x._s1>=p.stage1_min_pass).sort((a,b)=>b._s1-a._s1);
+const prevPass=new Set((prev?.records||[]).filter(x=>s1checks(x,p).filter(Boolean).length>=p.stage1_min_pass).map(x=>x.code));const s2=records.filter(x=>prevPass.has(x.code)).map(x=>({...x,_s2:s2checks(x,p).filter(Boolean).length})).filter(x=>x._s2>=p.stage2_min_pass).sort((a,b)=>b._s2-a._s2);
+$('coverage').textContent=(d.coverage_pct??0)+'%';$('scanned').textContent=(d.stocks_scanned??records.length)+' / '+(d.universe_count??'—');$('s1count').textContent=s1.length;$('s2count').textContent=s2.length;$('stage1').innerHTML=renderRows(s1,false);$('stage2').innerHTML=renderRows(s2,true);$('status').textContent='資料日期：'+d.data_date+'｜更新：'+d.updated_at+'｜失敗／無效：'+d.failed+'｜'+d.message+'｜歷史資料筆數：'+records.length;$('archiveHint').textContent='每筆歷史資料保存當日全體有效股票指標；調整條件後在瀏覽器端重新計算。';$('s2hint').textContent=prev?'第二階段前置名單日期：'+prev.data_date+'；以目前參數重新計算前日第一階段，再確認所選日期的第二階段。':'沒有更早的歷史交易日，無法計算隔日確認。';
+}catch(e){$('status').textContent='讀取失敗：'+e.message;$('stage1').innerHTML='<tr><td colspan="8" class="empty">歷史資料尚未建立或讀取失敗</td></tr>';$('stage2').innerHTML='<tr><td colspan="7" class="empty">無法計算</td></tr>'}}
+async function init(){loadSettings();try{const r=await fetch('./data/history/index.json?ts='+Date.now());if(!r.ok)throw Error('歷史索引尚未建立');const x=await r.json();dates=(x.dates||[]).sort().reverse();$('dateSelect').innerHTML=dates.map(d=>'<option value="'+d+'">'+d+'</option>').join('');if(dates.length){await run()}else $('archiveHint').textContent='尚無歷史資料；每日自新版本部署後開始累積。'}catch(e){$('archiveHint').textContent=e.message+'；部署成功後才會開始累積歷史資料。'}}
+$('apply').addEventListener('click',run);$('reset').addEventListener('click',()=>{for(const id of ids)$(id).value=defaults[id];run()});$('dateSelect').addEventListener('change',run);init();
 </script></body></html>
