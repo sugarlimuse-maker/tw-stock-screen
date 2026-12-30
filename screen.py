@@ -52,10 +52,22 @@ def calc(frame, code, name):
     score += 15 if stabilizing else 0
     score += 15 if close > M5 and close > M10 else 0
     score += 10 if volume_ratio >= 1.2 else 5 if volume_ratio >= 1.05 else 0
+    reasons = [f"距60日低點 {low_gap:.1f}%"]
+    if K <= 40: reasons.append("KD低檔")
+    if RSI <= 42: reasons.append("RSI低檔")
+    if stabilizing: reasons.append("近3日止跌")
+    if stage2: reasons.extend(["站回MA5/MA10", "KD轉強", f"量比 {volume_ratio:.2f}"])
+    risks = []
+    if close <= M5: risks.append("尚未站回MA5")
+    if close <= M10: risks.append("尚未站回MA10")
+    if volume_ratio < 1.2: risks.append("量能未明顯放大")
+    if low_gap > 8: risks.append("距60日低點已有反彈")
+    if RSI < 25: risks.append("RSI極低，仍有續弱風險")
     return {"code": code, "name": name, "stage": stage, "close": round(close, 2),
             "change_pct": round(change, 2), "k": round(K, 2), "d": round(D, 2),
             "rsi6": round(RSI, 2), "volume_ratio": round(volume_ratio, 2),
-            "low_gap_pct": round(low_gap, 2), "score": score}
+            "low_gap_pct": round(low_gap, 2), "score": score,
+            "reasons": reasons, "risks": risks}
 
 def get_universe():
     url = "https://api.finmindtrade.com/api/v4/data"
