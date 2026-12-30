@@ -21,10 +21,14 @@ def rsi(series, n=6):
     rs = gain / loss.replace(0, 1e-9)
     return 100 - (100 / (1 + rs))
 
-def evaluate(frame, code, name, market):
+def evaluate(frame, code, name, market, target_date=None):
     if frame is None or frame.empty:
         return None
     f = frame.dropna(subset=["Close", "High", "Low", "Volume"]).copy()
+    if target_date is not None:
+        f = f.loc[f.index <= pd.Timestamp(target_date)].copy()
+        if f.empty or str(f.index[-1].date()) != str(target_date):
+            return None
     if len(f) < 90:
         return None
     c, h, l, v = f["Close"], f["High"], f["Low"], f["Volume"]
@@ -173,8 +177,7 @@ def main():
     now = datetime.now(TZ)
     universe = get_universe()
     items = list(universe.items())
-    stage1_list, stage2_list, all_records = [], [], []
-    downloaded, failed = 0, 0
+    frames, failed = [], 0
     for start in range(0, len(items), 60):
         batch = items[start:start+60]
         raw = download_batch([v["ticker"] for _, v in batch])
@@ -184,78 +187,95 @@ def main():
                 if frame is None or frame.empty:
                     failed += 1
                     continue
-                item = evaluate(frame, code, meta["name"], meta["market"])
-                if item:
-                    downloaded += 1
-                    all_records.append(item)
-                    if item["stage1_today"]:
-                        stage1_list.append(item)
-                    if item["stage2_confirmed"]:
-                        stage2_list.append(item)
-                else:
+                clean = frame.dropna(subset=["Close", "High", "Low", "Volume"])
+                if len(clean) < 90:
                     failed += 1
+                    continue
+                frames.append((code, meta, clean))
             except Exception as exc:
-                print("calculation failed", code, str(exc)[:160])
+                print("download/frame failed", code, str(exc)[:160])
                 failed += 1
-        print("progress", min(start+len(batch), len(items)), "/", len(items),
-              "downloaded", downloaded, "failed", failed)
+        print("download progress", min(start+len(batch), len(items)), "/", len(items),
+              "valid_frames", len(frames), "failed", failed)
         time.sleep(1.5)
 
+    downloaded = len(frames)
     coverage = round(downloaded / max(len(universe), 1) * 100, 1)
     status = "ok" if coverage >= 95 else ("partial" if coverage >= 50 else "error")
     message = ("行情涵蓋率達95%以上" if status == "ok" else
                "行情涵蓋率未達95%，結果不代表完整市場" if status == "partial" else
                "行情涵蓋率低於50%，本次結果不可用")
-    if status == "error":
-        stage1_list, stage2_list = [], []
-    stage1_list.sort(key=lambda x: x["stage1_count"], reverse=True)
-    stage2_list.sort(key=lambda x: x["stage2_count"], reverse=True)
-    all_records.sort(key=lambda x: x["code"])
-    data_date = max((x["date"] for x in all_records), default=now.strftime("%Y-%m-%d"))
-    out = {
-        "data_date": data_date,
-        "updated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-        "status": status, "message": message,
-        "universe_count": len(universe), "stocks_scanned": downloaded,
-        "failed": failed, "coverage_pct": coverage,
-        "stage1_count": len(stage1_list), "stage2_count": len(stage2_list),
-        "stage1_results": stage1_list, "stage2_results": stage2_list,
-        "records_count": len(all_records),
-        "notes": "第一階段：8項條件至少通過5項，建立隔日觀察名單。第二階段：只針對前一交易日第一階段通過者，隔日4項條件至少通過3項。第一階段條件：週KD9K<45、日KD9K<40且上升、RSI(6)高於前日、近5日均量低於前20日均量80%、近3日未創20日新低、股價>15元、20日均量>1500張。第二階段：收盤>MA5、日KD上升且K>D、成交量>5日均量1.2倍、收盤位於當日振幅上方25%。"
-    }
-    os.makedirs("data", exist_ok=True)
+    if not frames:
+        raise RuntimeError("沒有可用的個股日線資料，停止寫入歷史檔")
+
+    # Backfill the latest 30 trading sessions from downloaded OHLCV history.
+    reference_dates = sorted(frames[0][2].index)
+    target_dates = [str(x.date()) for x in reference_dates[-30:]]
     os.makedirs("data/history", exist_ok=True)
-    history_path = f"data/history/{data_date}.json"
-    history = {
-        "data_date": data_date, "updated_at": out["updated_at"],
-        "status": status, "message": message,
-        "universe_count": len(universe), "stocks_scanned": downloaded,
-        "failed": failed, "coverage_pct": coverage,
-        "records": all_records,
-        "default_parameters": {
-            "weekly_k_max": 45, "daily_k_max": 40, "volume_ratio_max": 0.8,
-            "price_min": 15, "avg20_volume_min": 1500000,
-            "stage1_min_pass": 5, "stage2_volume_multiple": 1.2,
-            "stage2_close_position_min": 0.75, "stage2_min_pass": 3
+    for data_date in target_dates:
+        records = []
+        for code, meta, frame in frames:
+            try:
+                item = evaluate(frame, code, meta["name"], meta["market"], data_date)
+                if item:
+                    records.append(item)
+            except Exception as exc:
+                print("historical calculation failed", data_date, code, str(exc)[:120])
+        records.sort(key=lambda x: x["code"])
+        hist = {
+            "data_date": data_date, "updated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+            "status": status, "message": message,
+            "universe_count": len(universe), "stocks_scanned": len(records),
+            "failed": max(0, len(universe)-len(records)),
+            "coverage_pct": round(len(records)/max(len(universe),1)*100,1),
+            "records": records,
+            "default_parameters": {
+                "weekly_k_max": 45, "daily_k_max": 40, "volume_ratio_max": 0.8,
+                "price_min": 15, "avg20_volume_min": 1500,
+                "stage1_min_pass": 5, "stage2_volume_multiple": 1.2,
+                "stage2_close_position_min": 0.75, "stage2_min_pass": 3
+            }
         }
-    }
-    with open(history_path, "w", encoding="utf-8") as hf:
-        json.dump(history, hf, ensure_ascii=False, separators=(",", ":"))
+        with open(f"data/history/{data_date}.json", "w", encoding="utf-8") as hf:
+            json.dump(hist, hf, ensure_ascii=False, separators=(",", ":"))
+        print("archived", data_date, "records", len(records))
+
     index_path = "data/history/index.json"
-    dates = []
+    old_dates = []
     if os.path.exists(index_path):
         try:
             with open(index_path, encoding="utf-8") as ix:
-                dates = json.load(ix).get("dates", [])
+                old_dates = json.load(ix).get("dates", [])
         except Exception:
-            dates = []
-    dates = sorted(set(dates + [data_date]))
+            old_dates = []
+    dates = sorted(set(old_dates + target_dates))
     with open(index_path, "w", encoding="utf-8") as ix:
         json.dump({"dates": dates}, ix, ensure_ascii=False)
-    with open(OUT, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, indent=2)
-    print("completed", "universe", len(universe), "scanned", downloaded,
-          "coverage", coverage, "stage1", len(stage1_list), "stage2", len(stage2_list))
+
+    data_date = target_dates[-1]
+    with open(f"data/history/{data_date}.json", encoding="utf-8") as hf:
+        latest = json.load(hf)
+    latest_records = latest["records"]
+    stage1_list = [x for x in latest_records if x["stage1_count"] >= 5]
+    stage2_list = [x for x in latest_records if x["stage2_confirmed"]]
+    stage1_list.sort(key=lambda x: x["stage1_count"], reverse=True)
+    stage2_list.sort(key=lambda x: x["stage2_count"], reverse=True)
+    out = {
+        "data_date": data_date, "updated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+        "status": status, "message": message,
+        "universe_count": len(universe), "stocks_scanned": len(latest_records),
+        "failed": max(0, len(universe)-len(latest_records)),
+        "coverage_pct": round(len(latest_records)/max(len(universe),1)*100,1),
+        "stage1_count": len(stage1_list), "stage2_count": len(stage2_list),
+        "stage1_results": stage1_list, "stage2_results": stage2_list,
+        "records_count": len(latest_records),
+        "notes": "每日保存最近30個交易日的全體有效個股指標，可依自訂門檻回推。第一階段8項至少5項；第二階段只確認前一交易日第一階段通過者，4項至少3項。"
+    }
+    with open(OUT, "w", encoding="utf-8") as outf:
+        json.dump(out, outf, ensure_ascii=False, indent=2)
+    print("completed", "universe", len(universe), "valid_frames", downloaded,
+          "coverage", coverage, "history_days", len(target_dates),
+          "latest_records", len(latest_records), "stage1", len(stage1_list), "stage2", len(stage2_list))
 
 if __name__ == "__main__":
     main()
