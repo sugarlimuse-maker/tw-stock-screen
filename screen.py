@@ -209,8 +209,8 @@ def main():
         raise RuntimeError("沒有可用的個股日線資料，停止寫入歷史檔")
 
     # Backfill the latest 30 trading sessions from downloaded OHLCV history.
-    reference_dates = sorted(frames[0][2].index)
-    target_dates = [str(x.date()) for x in reference_dates[-30:]]
+    all_dates = sorted({str(day.date()) for _, _, frame in frames for day in frame.index})
+    target_dates = all_dates[-30:]
     os.makedirs("data/history", exist_ok=True)
     for data_date in target_dates:
         archive_path = f"data/history/{data_date}.json"
@@ -227,12 +227,17 @@ def main():
             except Exception as exc:
                 print("historical calculation failed", data_date, code, str(exc)[:120])
         records.sort(key=lambda x: x["code"])
+        day_coverage = round(len(records)/max(len(universe),1)*100,1)
+        day_status = "ok" if day_coverage >= 95 else ("partial" if day_coverage >= 50 else "error")
+        day_message = ("行情涵蓋率達95%以上" if day_status == "ok" else
+                       "行情涵蓋率未達95%，結果不代表完整市場" if day_status == "partial" else
+                       "行情涵蓋率低於50%，本次結果不可用")
         hist = {
             "data_date": data_date, "updated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-            "status": status, "message": message,
+            "status": day_status, "message": day_message,
             "universe_count": len(universe), "stocks_scanned": len(records),
             "failed": max(0, len(universe)-len(records)),
-            "coverage_pct": round(len(records)/max(len(universe),1)*100,1),
+            "coverage_pct": day_coverage,
             "records": records,
             "default_parameters": {
                 "weekly_k_max": 45, "daily_k_max": 40, "volume_ratio_max": 0.8,
@@ -265,12 +270,17 @@ def main():
     stage2_list = [x for x in latest_records if x["stage2_confirmed"]]
     stage1_list.sort(key=lambda x: x["stage1_count"], reverse=True)
     stage2_list.sort(key=lambda x: x["stage2_count"], reverse=True)
+    latest_coverage = round(len(latest_records)/max(len(universe),1)*100,1)
+    latest_status = "ok" if latest_coverage >= 95 else ("partial" if latest_coverage >= 50 else "error")
+    latest_message = ("行情涵蓋率達95%以上" if latest_status == "ok" else
+                      "行情涵蓋率未達95%，結果不代表完整市場" if latest_status == "partial" else
+                      "行情涵蓋率低於50%，本次結果不可用")
     out = {
         "data_date": data_date, "updated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-        "status": status, "message": message,
+        "status": latest_status, "message": latest_message,
         "universe_count": len(universe), "stocks_scanned": len(latest_records),
         "failed": max(0, len(universe)-len(latest_records)),
-        "coverage_pct": round(len(latest_records)/max(len(universe),1)*100,1),
+        "coverage_pct": latest_coverage,
         "stage1_count": len(stage1_list), "stage2_count": len(stage2_list),
         "stage1_results": stage1_list, "stage2_results": stage2_list,
         "records_count": len(latest_records),
