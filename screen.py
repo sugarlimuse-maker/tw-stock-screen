@@ -94,23 +94,18 @@ def get_universe():
     return universe
 
 def download_batch(tickers):
-    # Retry throttled requests, then split once to reduce request pressure.
-    for attempt in range(3):
+    # Keep the run bounded: retry the batch twice, then mark it unavailable.
+    # Never fan out into hundreds of individual Yahoo requests after throttling.
+    for attempt in range(2):
         try:
             data = yf.download(tickers, period="6mo", interval="1d",
                                group_by="ticker", auto_adjust=True,
-                               progress=False, threads=True, timeout=35)
+                               progress=False, threads=True, timeout=25)
             if data is not None and not data.empty:
                 return data
         except Exception as exc:
             print(f"batch attempt {attempt + 1} failed: {exc}")
-        time.sleep(3 * (attempt + 1))
-    if len(tickers) > 1:
-        middle = len(tickers) // 2
-        left = download_batch(tickers[:middle])
-        time.sleep(2)
-        right = download_batch(tickers[middle:])
-        return (left, right)
+        time.sleep(4 * (attempt + 1))
     return None
 
 def get_frame(raw, ticker):
@@ -133,7 +128,7 @@ def main():
     universe = get_universe()
     items = list(universe.items())
     results, downloaded, failed = [], 0, 0
-    batch_size = 40
+    batch_size = 60
     for start in range(0, len(items), batch_size):
         batch = items[start:start + batch_size]
         tickers = [v["ticker"] for _, v in batch]
