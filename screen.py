@@ -227,6 +227,23 @@ def main():
             except Exception as exc:
                 print("historical calculation failed", data_date, code, str(exc)[:120])
         records.sort(key=lambda x: x["code"])
+        # Stage 2 must use the immediately previous market-session archive,
+        # not merely the previous available quote for an individual stock.
+        date_pos = target_dates.index(data_date)
+        previous_counts = {}
+        if date_pos > 0:
+            previous_path = f"data/history/{target_dates[date_pos-1]}.json"
+            if os.path.exists(previous_path):
+                with open(previous_path, encoding="utf-8") as pf:
+                    previous_records = json.load(pf).get("records", [])
+                previous_counts = {x["code"]: x.get("stage1_count", 0) for x in previous_records}
+        for record in records:
+            prev_count = previous_counts.get(record["code"], 0)
+            record["previous_stage1_count"] = int(prev_count)
+            record["stage2_confirmed"] = prev_count >= 5 and record["stage2_count"] >= 3
+            record["stage"] = 2 if record["stage2_confirmed"] else (1 if record["stage1_today"] else 0)
+            record["stage1_date"] = target_dates[date_pos-1] if record["stage2_confirmed"] and date_pos > 0 else data_date
+            record["stage2_date"] = data_date if record["stage2_confirmed"] else None
         day_coverage = round(len(records)/max(len(universe),1)*100,1)
         day_status = "ok" if day_coverage >= 95 else ("partial" if day_coverage >= 50 else "error")
         day_message = ("行情涵蓋率達95%以上" if day_status == "ok" else
