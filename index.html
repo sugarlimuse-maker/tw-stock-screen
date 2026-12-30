@@ -19,10 +19,10 @@ h2{font-size:18px;margin:0 0 12px}.controls{display:grid;grid-template-columns:r
 <div class="field"><label>近 5 日均量／前 20 日均量 小於</label><input id="volume_ratio_max" type="number" step=".05" value=".8"></div>
 <div class="field"><label>股價高於（元）</label><input id="price_min" type="number" step="1" value="15"></div>
 <div class="field"><label>20 日均量大於（張）</label><input id="avg20_volume_min" type="number" step="100" value="1500"></div>
-<div class="field"><label>第一階段至少通過幾項（8項）</label><input id="stage1_min_pass" type="number" min="1" max="8" step="1" value="5"></div>
+<div class="field"><label>第一階段至少通過幾項（最多允許2項不滿足）</label><input id="stage1_min_pass" type="number" min="1" max="8" step="1" value="6"></div>
 <div class="field"><label>第二階段當日量／5日均量大於</label><input id="stage2_volume_multiple" type="number" step=".05" value="1.2"></div>
 <div class="field"><label>收盤位置至少高於當日區間</label><input id="stage2_close_position_min" type="number" min="0" max="1" step=".05" value=".75"></div>
-<div class="field"><label>第二階段至少通過幾項（4項）</label><input id="stage2_min_pass" type="number" min="1" max="4" step="1" value="3"></div>
+<div class="field"><label>第二階段至少通過幾項（最多允許2項不滿足）</label><input id="stage2_min_pass" type="number" min="1" max="4" step="1" value="2"></div>
 </div><div class="actions"><button id="apply">套用條件並回推</button><button class="secondary" id="reset">恢復原始設定</button><span class="hint">KD上升、RSI上升、近3日未創20日新低等條件維持原定義。</span></div></section>
 <section class="panel"><h2>回推結果</h2><div class="stats">
 <div class="stat">行情涵蓋率<b id="coverage">—</b></div><div class="stat">有效股票資料<b id="scanned">—</b></div><div class="stat">第一階段通過<b id="s1count">—</b></div><div class="stat">第二階段確認<b id="s2count">—</b></div>
@@ -31,7 +31,7 @@ h2{font-size:18px;margin:0 0 12px}.controls{display:grid;grid-template-columns:r
 <section class="panel"><h2>所選日期第一階段名單</h2><div class="tablebox"><table><thead><tr><th>代號</th><th>名稱</th><th>收盤</th><th>通過項數</th><th>週KD</th><th>日KD</th><th>RSI(6)</th><th>5日／前20日均量</th></tr></thead><tbody id="stage1"><tr><td colspan="8" class="empty">載入中</td></tr></tbody></table></div></section>
 </main>
 <script>
-const defaults={weekly_k_max:45,daily_k_max:40,volume_ratio_max:.8,price_min:15,avg20_volume_min:1500,stage1_min_pass:5,stage2_volume_multiple:1.2,stage2_close_position_min:.75,stage2_min_pass:3};
+const defaults={weekly_k_max:45,daily_k_max:40,volume_ratio_max:.8,price_min:15,avg20_volume_min:1500,stage1_min_pass:6,stage2_volume_multiple:1.2,stage2_close_position_min:.75,stage2_min_pass:2};
 const ids=Object.keys(defaults),$=id=>document.getElementById(id),fmt=x=>x==null||!Number.isFinite(+x)?"—":(+x).toFixed(2);
 let dates=[],cache={};
 function settings(){const p={};for(const id of ids)p[id]=Number($(id).value);return p}
