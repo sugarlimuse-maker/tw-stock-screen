@@ -87,8 +87,8 @@ def evaluate(frame, code, name, market, target_date=None):
         v.iloc[i] > v5.iloc[i] * 1.2,
         close_position >= 0.75
     ]
-    stage2 = prev_s1_count >= 5 and sum(bool(x) for x in s2_checks) >= 3
-    stage1_today = s1_count >= 5
+    stage2 = prev_s1_count >= 6 and sum(bool(x) for x in s2_checks) >= 2
+    stage1_today = s1_count >= 6
     # Keep every valid stock's metrics in the archive, including non-passers.
     # No score is displayed until a scoring formula is explicitly approved.
     stage1_score = None
@@ -240,7 +240,7 @@ def main():
         for record in records:
             prev_count = previous_counts.get(record["code"], 0)
             record["previous_stage1_count"] = int(prev_count)
-            record["stage2_confirmed"] = prev_count >= 5 and record["stage2_count"] >= 3
+            record["stage2_confirmed"] = prev_count >= 6 and record["stage2_count"] >= 2
             record["stage"] = 2 if record["stage2_confirmed"] else (1 if record["stage1_today"] else 0)
             record["stage1_date"] = target_dates[date_pos-1] if record["stage2_confirmed"] and date_pos > 0 else data_date
             record["stage2_date"] = data_date if record["stage2_confirmed"] else None
@@ -259,8 +259,8 @@ def main():
             "default_parameters": {
                 "weekly_k_max": 45, "daily_k_max": 40, "volume_ratio_max": 0.8,
                 "price_min": 15, "avg20_volume_min": 1500,
-                "stage1_min_pass": 5, "stage2_volume_multiple": 1.2,
-                "stage2_close_position_min": 0.75, "stage2_min_pass": 3
+                "stage1_min_pass": 6, "stage2_volume_multiple": 1.2,
+                "stage2_close_position_min": 0.75, "stage2_min_pass": 2
             }
         }
         with open(archive_path, "w", encoding="utf-8") as hf:
@@ -283,7 +283,7 @@ def main():
     with open(f"data/history/{data_date}.json", encoding="utf-8") as hf:
         latest = json.load(hf)
     latest_records = latest["records"]
-    stage1_list = [x for x in latest_records if x["stage1_count"] >= 5]
+    stage1_list = [x for x in latest_records if x["stage1_count"] >= 6]
     stage2_list = [x for x in latest_records if x["stage2_confirmed"]]
     stage1_list.sort(key=lambda x: x["stage1_count"], reverse=True)
     stage2_list.sort(key=lambda x: x["stage2_count"], reverse=True)
@@ -301,7 +301,7 @@ def main():
         "stage1_count": len(stage1_list), "stage2_count": len(stage2_list),
         "stage1_results": stage1_list, "stage2_results": stage2_list,
         "records_count": len(latest_records),
-        "notes": "每日保存最近30個交易日的全體有效個股指標，可依自訂門檻回推。第一階段8項至少5項；第二階段只確認前一交易日第一階段通過者，4項至少3項。"
+        "notes": "每日保存最近30個交易日的全體有效個股指標，可依自訂門檻回推。第一階段8項至少6項（最多2項不滿足）；第二階段只確認前一交易日第一階段通過者，4項至少2項（最多2項不滿足）。"
     }
     with open(OUT, "w", encoding="utf-8") as outf:
         json.dump(out, outf, ensure_ascii=False, indent=2, default=lambda x: x.item() if hasattr(x, "item") else str(x))
