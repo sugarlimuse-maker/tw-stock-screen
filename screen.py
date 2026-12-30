@@ -105,6 +105,8 @@ def evaluate(frame, code, name, market):
         "stage2_count": sum(bool(x) for x in s2_checks),
         "stage2_checks": s2_checks, "stage2_reasons": s2_reasons,
         "stage": 2 if stage2 else 1, "score": score,
+        "stage1_score": stage1_score, "stage1_today": bool(stage1_today),
+        "stage2_confirmed": bool(stage2),
         "weekly_k": round(float(weekly_k), 2),
         "k": round(float(dk.iloc[i]), 2), "d": round(float(dd.iloc[i]), 2),
         "rsi6": round(float(rs.iloc[i]), 2),
@@ -175,7 +177,10 @@ def main():
                 downloaded += 1
                 item = evaluate(frame, code, meta["name"], meta["market"])
                 if item:
-                    (stage2_list if item["stage"] == 2 else stage1_list).append(item)
+                    if item["stage1_today"]:
+                    stage1_list.append(item)
+                if item["stage2_confirmed"]:
+                    stage2_list.append(item)
             except Exception as exc:
                 print("calculation failed", code, str(exc)[:160])
                 failed += 1
