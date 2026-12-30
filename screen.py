@@ -78,8 +78,8 @@ def evaluate(frame, code, name, market):
         v.iloc[i] > v5.iloc[i] * 1.2,
         close_position >= 0.75
     ]
-    stage2 = prev_s1_count >= 7 and all(s2_checks)
-    stage1_today = s1_count >= 7
+    stage2 = prev_s1_count >= 5 and sum(bool(x) for x in s2_checks) >= 3
+    stage1_today = s1_count >= 5
     if not stage1_today and not stage2:
         return None
 
@@ -205,7 +205,7 @@ def main():
         "failed": failed, "coverage_pct": coverage,
         "stage1_count": len(stage1_list), "stage2_count": len(stage2_list),
         "stage1_results": stage1_list, "stage2_results": stage2_list,
-        "notes": "第一階段：8項條件至少通過7項，建立隔日觀察名單。第二階段：只針對前一交易日第一階段通過者，隔日4項條件必須全部通過。第一階段條件：週KD9K<45、日KD9K<40且上升、RSI(6)高於前日、近5日均量低於前20日均量80%、近3日未創20日新低、股價>15元、20日均量>1500張。第二階段：收盤>MA5、日KD上升且K>D、成交量>5日均量1.2倍、收盤位於當日振幅上方25%。"
+        "notes": "第一階段：8項條件至少通過5項，建立隔日觀察名單。第二階段：只針對前一交易日第一階段通過者，隔日4項條件至少通過3項。第一階段條件：週KD9K<45、日KD9K<40且上升、RSI(6)高於前日、近5日均量低於前20日均量80%、近3日未創20日新低、股價>15元、20日均量>1500張。第二階段：收盤>MA5、日KD上升且K>D、成交量>5日均量1.2倍、收盤位於當日振幅上方25%。"
     }
     os.makedirs("data", exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
