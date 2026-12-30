@@ -213,6 +213,11 @@ def main():
     target_dates = [str(x.date()) for x in reference_dates[-30:]]
     os.makedirs("data/history", exist_ok=True)
     for data_date in target_dates:
+        archive_path = f"data/history/{data_date}.json"
+        # Keep existing historical snapshots immutable; only refresh today's archive.
+        if os.path.exists(archive_path) and data_date != target_dates[-1]:
+            print("history already saved; skip", data_date)
+            continue
         records = []
         for code, meta, frame in frames:
             try:
@@ -236,7 +241,7 @@ def main():
                 "stage2_close_position_min": 0.75, "stage2_min_pass": 3
             }
         }
-        with open(f"data/history/{data_date}.json", "w", encoding="utf-8") as hf:
+        with open(archive_path, "w", encoding="utf-8") as hf:
             json.dump(hist, hf, ensure_ascii=False, separators=(",", ":"))
         print("archived", data_date, "records", len(records))
 
