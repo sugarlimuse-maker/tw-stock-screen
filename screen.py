@@ -178,9 +178,9 @@ def main():
                 item = evaluate(frame, code, meta["name"], meta["market"])
                 if item:
                     if item["stage1_today"]:
-                    stage1_list.append(item)
-                if item["stage2_confirmed"]:
-                    stage2_list.append(item)
+                        stage1_list.append(item)
+                    if item["stage2_confirmed"]:
+                        stage2_list.append(item)
             except Exception as exc:
                 print("calculation failed", code, str(exc)[:160])
                 failed += 1
