@@ -1,4 +1,5 @@
 name: Daily Taiwan stock screening
+# Trigger a fresh run after the JSON serialization fix.
 on:
   workflow_dispatch:
   push:
