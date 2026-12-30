@@ -1,6 +1,10 @@
 name: Daily Taiwan stock screening
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'data/screen.json'
   schedule:
     - cron: '20 7 * * 1-5'
 permissions:
