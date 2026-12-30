@@ -10,13 +10,13 @@ header{padding:24px 18px 12px}h1{font-size:25px;margin:0 0 16px;font-weight:700}
 .foot{color:var(--muted);font-size:12px;line-height:1.8;margin-top:20px}.warning{color:#ffd78a;margin:12px 0;padding:10px;border:1px solid #6e5c36}
 @media(max-width:600px){header{padding:22px 16px 8px}h1{font-size:22px}.date{font-size:18px}.wrap{padding:0 12px 24px}th,td{padding:9px 7px;font-size:14px}}
 </style></head><body>
-<header class="wrap"><h1>台股兩階段選股結果</h1><div class="date" id="date">資料日期：讀取中</div><div class="summary">完全符合（第一階段至少7項＋隔日第二階段4項全過）：<strong id="s2count">—</strong> 檔<br>今日第一階段新進觀察名單：<strong id="s1count">—</strong> 檔</div><div id="notice" class="warning">正在讀取資料…</div></header>
+<header class="wrap"><h1>台股兩階段選股結果</h1><div class="date" id="date">資料日期：讀取中</div><div class="summary">完全符合（第一階段至少5項＋隔日第二階段至少3項）：<strong id="s2count">—</strong> 檔<br>今日第一階段新進觀察名單：<strong id="s1count">—</strong> 檔</div><div id="notice" class="warning">正在讀取資料…</div></header>
 <main class="wrap">
-<section class="section"><h2>隔日第二階段確認通過</h2><p>只檢查前一交易日已通過第一階段（8項至少7項）的股票；今日第二階段4項必須全部通過。</p>
+<section class="section"><h2>隔日第二階段確認通過</h2><p>只檢查前一交易日已通過第一階段（8項至少5項）的股票；今日第二階段4項至少通過3項。</p>
 <div class="tablebox"><table><thead><tr><th>代號</th><th>名稱</th><th>市場</th><th>收盤</th><th>一階通過</th><th>二階通過</th><th>總分</th></tr></thead><tbody id="stage2"><tr><td colspan="7" class="empty">載入中…</td></tr></tbody></table></div></section>
-<section class="section"><h2>今日第一階段觀察名單</h2><p>今日符合8項條件中的至少7項；列入下一個交易日第二階段追蹤，尚未代表第二階段通過。</p>
+<section class="section"><h2>今日第一階段觀察名單</h2><p>今日符合8項條件中的至少5項；列入下一個交易日第二階段追蹤，尚未代表第二階段通過。</p>
 <div class="tablebox"><table><thead><tr><th>代號</th><th>名稱</th><th>市場</th><th>收盤</th><th>一階通過</th><th>總分</th></tr></thead><tbody id="stage1"><tr><td colspan="6" class="empty">載入中…</td></tr></tbody></table></div></section>
-<div class="foot" id="meta"></div><div class="foot">第一階段8項：週KD9K<45、日KD9K<40、日KD上升、RSI(6)高於前日、近5日均量低於前20日均量80%、近3日未創20日新低、股價>15元、20日均量>1500張（至少通過7項）。第二階段4項：收盤>MA5、日KD上升且K>D、成交量>5日均量1.2倍、收盤位於當日振幅上方25%（4項全過）。資料為技術篩選，不保證未來漲幅。</div>
+<div class="foot" id="meta"></div><div class="foot">第一階段8項：週KD9K<45、日KD9K<40、日KD上升、RSI(6)高於前日、近5日均量低於前20日均量80%、近3日未創20日新低、股價>15元、20日均量>1500張（至少通過7項）。第二階段4項：收盤>MA5、日KD上升且K>D、成交量>5日均量1.2倍、收盤位於當日振幅上方25%（至少通過3項）。資料為技術篩選，不保證未來漲幅。</div>
 </main>
 <script>
 const fmt=x=>Number.isFinite(+x)?(+x).toFixed(2):"—";
